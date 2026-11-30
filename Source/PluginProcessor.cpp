@@ -139,15 +139,27 @@ void R2RResynthAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, ju
 juce::AudioProcessorEditor* R2RResynthAudioProcessor::createEditor() { return new R2RResynthAudioProcessorEditor(*this); }
 void R2RResynthAudioProcessor::getStateInformation(juce::MemoryBlock& dest) {
     juce::MemoryOutputStream stream(dest, true);
-    stream.writeString(sampleName); stream.writeInt(rootKey); stream.writeFloat(tuneSemitones);
-    stream.writeFloat(attack); stream.writeFloat(decay); stream.writeFloat(sustain); stream.writeFloat(release); stream.writeFloat(outputGain);
-    if (sample.getNumSamples() > 0) {
-        juce::WavAudioFormat wav;
-        std::unique_ptr<juce::OutputStream> out(new juce::MemoryOutputStream());
-        auto* mem = dynamic_cast<juce::MemoryOutputStream*>(out.get());
-        std::unique_ptr<juce::AudioFormatWriter> writer(wav.createWriterFor(out.get(), sourceSampleRate, (unsigned int)sample.getNumChannels(), 24, {}, 0));
-        if (writer) { out.release(); writer->writeFromAudioSampleBuffer(sample, 0, sample.getNumSamples()); writer.reset(); if (mem) stream.writeInt((int)mem->getDataSize()); }
-    }
+    stream.writeInt(1);
+    stream.writeString(sampleName);
+    stream.writeInt(rootKey);
+    stream.writeFloat(tuneSemitones);
+    stream.writeFloat(attack);
+    stream.writeFloat(decay);
+    stream.writeFloat(sustain);
+    stream.writeFloat(release);
+    stream.writeFloat(outputGain);
 }
-void R2RResynthAudioProcessor::setStateInformation(const void*, int) {}
+void R2RResynthAudioProcessor::setStateInformation(const void* data, int size) {
+    if (data == nullptr || size <= 0) return;
+    juce::MemoryInputStream stream(data, (size_t)size, false);
+    if (stream.readInt() != 1) return;
+    sampleName = stream.readString();
+    rootKey = juce::jlimit(0, 127, stream.readInt());
+    tuneSemitones = juce::jlimit(-24.0f, 24.0f, stream.readFloat());
+    attack = juce::jlimit(0.001f, 5.0f, stream.readFloat());
+    decay = juce::jlimit(0.001f, 5.0f, stream.readFloat());
+    sustain = juce::jlimit(0.0f, 1.0f, stream.readFloat());
+    release = juce::jlimit(0.005f, 10.0f, stream.readFloat());
+    outputGain = juce::jlimit(0.0f, 2.0f, stream.readFloat());
+}
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new R2RResynthAudioProcessor(); }
